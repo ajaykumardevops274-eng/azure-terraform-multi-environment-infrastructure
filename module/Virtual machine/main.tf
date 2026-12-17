@@ -39,7 +39,7 @@ resource "azurerm_linux_virtual_machine" "vm1" {
   resource_group_name = each.value.resource_group_name
   size                = each.value.size
   admin_username      = each.value.admin_username
-  admin_password      = each.value.admin_password
+  admin_password      = var.password
 
   disable_password_authentication = false
 

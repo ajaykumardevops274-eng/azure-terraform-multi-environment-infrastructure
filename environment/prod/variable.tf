@@ -39,3 +39,9 @@ variable "virtual_machines" {
     admin_password       = string
   }))
 }
+
+variable "password" {
+  description = "VM administrator password"
+  type        = string
+  sensitive   = true
+}

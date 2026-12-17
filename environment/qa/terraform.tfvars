@@ -36,6 +36,6 @@ virtual_machines = {
     subnet_name          = "Hp-new-qa-subnet"
     size                 = "Standard_B1s"
     admin_username       = "azureuser"
-    admin_password       = "Password@12345"
+    # admin_password       = "Password@12345"
   }
 }

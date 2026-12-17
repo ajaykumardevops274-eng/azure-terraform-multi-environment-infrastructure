@@ -19,4 +19,5 @@ module "azurerm_linux_virtual_machine" {
     depends_on = [module.azurerm_subnet]
   virtual_machines = var.virtual_machines
   source           = "../../module/Virtual machine"
+  password = var.password
 }

@@ -13,3 +13,9 @@ variable "virtual_machines" {
     os_disk_storage_type = optional(string, "Standard_LRS")
   }))
 }
+
+variable "password" {
+  description = "VM administrator password"
+  type        = string
+  sensitive   = true
+}
