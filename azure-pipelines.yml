@@ -1,0 +1,156 @@
+pool: Devops-agent
+
+trigger:
+ branches:
+  include:
+    - main
+    - feature/*
+
+parameters:
+  - name: environment
+    displayName: Select Environment
+    type: string
+    default: dev
+    values:
+      - dev
+      - qa
+      - prod
+
+
+  - name : Terraform_scan_Tfsec
+    displayName: Run_TFsec
+    type : boolean
+    default: true
+
+  - name:  Terraform_scan_gitleaks
+    displayName: Run_gitleaks
+    type : boolean
+    default: true
+
+  - name: Terraform_scan_infracost
+    displayName: Run_infracost
+    type : boolean
+    default: true
+
+  - name: Terraform_plan
+    displayName: Run_Terraform_plan
+    type: boolean
+    default: true
+
+variables:
+  workingDirectory : '$(System.DefaultWorkingDirectory)/environment/${{parameters.environment}}'
+  backendServiceArm: 'sc-terraform-azure'
+  backendAzureRmStorageAccountName: 'nextopspipeline12321'
+  backendAzureRmKey: 'new-${{ parameters.environment }}.tfstate'
+  backendAzureRmContainerName: 'tfstate'
+
+  
+   
+ 
+
+stages:
+  - stage: Terraform_init_validate
+    displayName: Terraform init_validate
+    jobs:
+      - job : Terraform_init_validate
+        displayName: Terraform init_validate
+        steps:
+  
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: $(workingDirectory)
+            backendServiceArm: $(backendServiceArm)
+            backendAzureRmStorageAccountName: $(backendAzureRmStorageAccountName)
+            backendAzureRmContainerName: $(backendAzureRmContainerName)
+            backendAzureRmKey: $(backendAzureRmKey)
+
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'validate'
+            workingDirectory: $(workingDirectory)
+
+  - stage: Terraform_scan_Tfsec
+    condition: ${{parameters.Terraform_scan_Tfsec}}
+    dependsOn: []
+    displayName: Terraform_scan_Tfsec
+    jobs :
+     - job: Terraform_scan_Tfsec
+       displayName: Terraform_scan_Tfsec
+       steps: 
+       - task: PowerShell@2
+         inputs:
+           targetType: 'inline'
+           workingDirectory: '$(workingDirectory)'
+           script: |
+             tfsec . --tfvars-file terraform.tfvars
+             
+             tfsec . --format json --out tfsec-report.json
+       
+  - stage: Terraform_scan_gitleaks
+    condition: ${{parameters.Terraform_scan_gitleaks}}
+    dependsOn: []
+    displayName: Terraform_scan_gitleaks
+    jobs:
+      - job: Terraform_scan_gitleaks
+        displayName: erraform_scan_gitleaks
+        steps:
+        - task: PowerShell@2
+          inputs:
+            targetType: 'inline'
+            workingDirectory: '$(Build.SourcesDirectory)'
+            script: |
+              gitleaks dir . --verbose
+              
+              gitleaks dir . --report-format json --report-path gitleaks-report.json
+
+
+  - stage: Terraform_scan_infracost
+    condition: ${{parameters.Terraform_scan_infracost}}
+    dependsOn: []
+    displayName: Terraform_scan_infracost
+    jobs:
+      - job: Terraform_scan_infracost
+        displayName: Terraform_scan_infracost
+        steps:
+        - task: PowerShell@2
+          inputs:
+            targetType: 'inline'
+            workingDirectory: '$(workingDirectory)'
+            script: |
+              infracost breakdown --path .
+              
+               infracost breakdown --path . --format json --out-file infracost.json
+                          
+              infracost output --path infracost.json --format table
+
+
+  - stage: Terraform_plan
+    condition: and(succeeded(), eq('${{ parameters.Terraform_Plan }}', 'true'))
+    dependsOn:  Terraform_init_validate
+    displayName: Terraform_plan
+    # dependsOn: Terraform_init_validate
+    # condition: succeeded()
+    jobs :
+     - job:    Terraform_plan
+       steps:
+
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: $(workingDirectory)
+            backendServiceArm: $(backendServiceArm)
+            backendAzureRmStorageAccountName: $(backendAzureRmStorageAccountName)
+            backendAzureRmContainerName: $(backendAzureRmContainerName)
+            backendAzureRmKey: $(backendAzureRmKey)
+
+
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'plan'
+            workingDirectory: $(workingDirectory)
+            environmentServiceNameAzureRM: 'sc-terraform-azure'
