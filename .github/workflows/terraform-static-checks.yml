@@ -1,0 +1,24 @@
+name: Terraform static checks
+
+on:
+  push:
+    branches: [main, feature/terraform-multi-env]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-format:
+    name: Terraform formatting
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive
